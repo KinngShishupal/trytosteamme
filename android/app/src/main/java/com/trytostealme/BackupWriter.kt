@@ -39,20 +39,40 @@ object BackupWriter {
     }
 
     return try {
+      // One subfolder per incident, named by date & time (reuse it on a retry).
+      val subName = folderNameFor(dir.name)
+      val sub = folder.findFile(subName)?.takeIf { it.isDirectory }
+        ?: folder.createDirectory(subName)
+      if (sub == null) {
+        Log.w(TAG, "Could not create incident subfolder")
+        return Result(false, "subfolder_failed")
+      }
+
       var ok = true
       val photo = IncidentStore.photoFile(dir)
       if (photo.exists()) {
-        ok = copy(ctx, folder, "${dir.name}_photo.jpg", "image/jpeg", photo.readBytes()) && ok
+        ok = copy(ctx, sub, "photo.jpg", "image/jpeg", photo.readBytes()) && ok
       }
       val metaFile = File(dir, IncidentStore.META)
       if (metaFile.exists()) {
-        ok = copy(ctx, folder, "${dir.name}_meta.json", "application/json", metaFile.readBytes()) && ok
+        ok = copy(ctx, sub, "meta.json", "application/json", metaFile.readBytes()) && ok
       }
       if (ok) Result(true, null) else Result(false, "write_failed")
     } catch (t: Throwable) {
       Log.w(TAG, "Backup failed: ${t.message}")
       Result(false, t.message ?: "write_failed")
     }
+  }
+
+  /**
+   * Turns an incident id ("yyyyMMdd_HHmmss") into a readable, filesystem-safe folder name
+   * ("yyyy-MM-dd_HH-mm-ss"). Falls back to the raw id if it isn't in the expected shape.
+   */
+  private fun folderNameFor(id: String): String {
+    val m = Regex("""(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})""").matchEntire(id)
+      ?: return id
+    val (y, mo, d, h, mi, s) = m.destructured
+    return "$y-$mo-$d" + "_" + "$h-$mi-$s"
   }
 
   private fun copy(
