@@ -75,45 +75,43 @@ function App(): React.JSX.Element {
   const [armed, setArmed] = useState(true);
   const [threshold, setThreshold] = useState(3);
   const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [driveAccount, setDriveAccount] = useState<string | null>(null);
+  const [backupFolder, setBackupFolder] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [a, b, arm, th, list, drive] = await Promise.all([
+      const [a, b, arm, th, list, folder] = await Promise.all([
         Security.isAdminActive(),
         Security.isIgnoringBatteryOptimizations(),
         Security.isArmed(),
         Security.getThreshold(),
         Security.listIncidents(),
-        Security.getDriveAccount(),
+        Security.getBackupFolder(),
       ]);
       setAdminActive(a);
       setBattOk(b);
       setArmed(arm);
       setThreshold(th);
       setIncidents(list);
-      setDriveAccount(drive);
+      setBackupFolder(folder);
     } catch (e) {
       console.warn('refresh failed', e);
     }
   }, []);
 
-  const connectDrive = useCallback(async () => {
+  const chooseBackupFolder = useCallback(async () => {
     try {
-      const email = await Security.connectDrive();
-      setDriveAccount(email);
+      const name = await Security.chooseBackupFolder();
+      if (name) {
+        setBackupFolder(name);
+      }
     } catch (e: any) {
-      Alert.alert(
-        'Could not connect Drive',
-        'Make sure this build has a matching Google OAuth client (see the README). ' +
-          (e?.message ?? ''),
-      );
+      Alert.alert('Could not set backup folder', e?.message ?? 'Unknown error');
     }
   }, []);
 
-  const disconnectDrive = useCallback(async () => {
-    await Security.disconnectDrive();
-    setDriveAccount(null);
+  const clearBackupFolder = useCallback(async () => {
+    await Security.clearBackupFolder();
+    setBackupFolder(null);
   }, []);
 
   useEffect(() => {
@@ -268,33 +266,43 @@ function App(): React.JSX.Element {
           </TouchableOpacity>
         </View>
 
-        {/* Google Drive backup */}
+        {/* Backup folder */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Google Drive backup</Text>
+          <Text style={styles.cardTitle}>Backup folder</Text>
           <Text style={styles.cardNote}>
-            Uploads each incident to a "tryToStealMe" folder in your own Drive,
-            so you still have it if the phone is lost. Only your signed-in
-            account is used.
+            Pick a location in your Google Drive once and the app creates a
+            "tryToStealMe" folder there automatically; every incident is then
+            copied into it, so you still have it if the phone is lost. Uses the
+            account already on your phone — no sign-in needed.
           </Text>
           <View style={styles.statusRow}>
             <Text
               style={[
                 styles.dot,
-                {color: driveAccount ? COLORS.ok : COLORS.bad},
+                {color: backupFolder ? COLORS.ok : COLORS.bad},
               ]}>
-              {driveAccount ? '●' : '○'}
+              {backupFolder ? '●' : '○'}
             </Text>
             <Text style={styles.statusLabel} numberOfLines={1}>
-              {driveAccount ?? 'Not connected'}
+              {backupFolder ?? 'No folder chosen'}
             </Text>
             <TouchableOpacity
               style={styles.smallBtn}
-              onPress={driveAccount ? disconnectDrive : connectDrive}>
+              onPress={chooseBackupFolder}>
               <Text style={styles.smallBtnText}>
-                {driveAccount ? 'Disconnect' : 'Connect'}
+                {backupFolder ? 'Change' : 'Choose'}
               </Text>
             </TouchableOpacity>
           </View>
+          {backupFolder ? (
+            <TouchableOpacity
+              style={styles.linkBtn}
+              onPress={clearBackupFolder}>
+              <Text style={[styles.linkText, {color: COLORS.bad}]}>
+                Stop backing up
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         {/* Incidents */}
@@ -336,11 +344,11 @@ function App(): React.JSX.Element {
                   <Text
                     style={[
                       styles.driveBadge,
-                      {color: inc.driveUploaded ? COLORS.ok : COLORS.sub},
+                      {color: inc.backedUp ? COLORS.ok : COLORS.sub},
                     ]}>
-                    {inc.driveUploaded
-                      ? 'Backed up to Drive'
-                      : driveAccount
+                    {inc.backedUp
+                      ? 'Backed up'
+                      : backupFolder
                       ? 'Not backed up'
                       : 'Local only'}
                   </Text>

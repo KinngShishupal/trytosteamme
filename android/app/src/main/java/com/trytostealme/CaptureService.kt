@@ -104,22 +104,22 @@ class CaptureService : Service() {
     IncidentStore.writeMeta(dir, meta)
     Log.i(TAG, "Incident saved: ${dir.name} (photo=$gotPhoto)")
 
-    // 3) Optional backup to the user's own Google Drive
-    var uploaded = false
-    if (Prefs.isDriveConnected(this)) {
-      val result = DriveUploader.upload(this, dir)
-      uploaded = result.uploaded
-      meta.put("driveUploaded", result.uploaded)
-      if (result.error != null) meta.put("driveError", result.error)
-      IncidentStore.writeMeta(dir, meta) // record upload status locally
-      Log.i(TAG, "Drive upload: ${result.uploaded} (${result.error ?: "ok"})")
+    // 3) Optional backup to the folder the user picked (e.g. a Google Drive folder)
+    var backedUp = false
+    if (Prefs.isBackupConfigured(this)) {
+      val result = BackupWriter.write(this, dir)
+      backedUp = result.saved
+      meta.put("backedUp", result.saved)
+      if (result.error != null) meta.put("backupError", result.error)
+      IncidentStore.writeMeta(dir, meta) // record backup status locally
+      Log.i(TAG, "Backup: ${result.saved} (${result.error ?: "ok"})")
     } else {
-      meta.put("driveUploaded", false)
+      meta.put("backedUp", false)
       IncidentStore.writeMeta(dir, meta)
     }
 
     SecurityModule.emitIncident(dir.name)
-    postDone(gotPhoto, uploaded)
+    postDone(gotPhoto, backedUp)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
       stopForeground(STOP_FOREGROUND_REMOVE)
@@ -153,16 +153,16 @@ class CaptureService : Service() {
       .setCategory(NotificationCompat.CATEGORY_STATUS)
       .build()
 
-  private fun postDone(gotPhoto: Boolean, uploaded: Boolean) {
+  private fun postDone(gotPhoto: Boolean, backedUp: Boolean) {
     val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val base = if (gotPhoto) "Intruder photo + location saved"
     else "Incident logged (photo unavailable)"
-    val drive = when {
-      uploaded -> " · backed up to Drive"
-      Prefs.isDriveConnected(this) -> " · Drive backup failed"
+    val backup = when {
+      backedUp -> " · backed up to your folder"
+      Prefs.isBackupConfigured(this) -> " · backup failed"
       else -> ""
     }
-    val text = "$base$drive. Open the app to review."
+    val text = "$base$backup. Open the app to review."
     val n = NotificationCompat.Builder(this, CHANNEL_ID)
       .setContentTitle("tryToStealMe — incident recorded")
       .setContentText(text)

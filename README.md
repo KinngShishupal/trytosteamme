@@ -23,9 +23,9 @@ It is meant for protecting a phone **you own**.
 **Does not (by design)**
 
 - No audio recording.
-- No hidden exfiltration. The only off-device copy is a backup to **your own Google Drive**,
-  which you turn on by signing into your account inside the app. There is no webhook, no
-  third-party server, and no other destination — uploads go only to the signed-in account.
+- No hidden exfiltration. The only off-device copy is a backup to **a folder you pick yourself**
+  (e.g. a Google Drive folder, using the account already on your phone). There is no webhook,
+  no third-party server, and no sign-in — the app only ever writes to the one folder you chose.
 - No silent/stealth operation — every capture is announced by a high-importance notification,
   and the app is a normal, visible app with a launcher icon and a Device Admin entry you can see.
 
@@ -77,26 +77,21 @@ Captured incidents are listed in the app with the photo thumbnail, timestamp, re
 Maps link. They are stored in the app's **private internal storage**
 (`filesDir/incidents/<id>/`) and are not visible to other apps or the gallery.
 
-## Google Drive backup (optional, one-time setup)
+## Backup folder (optional, no setup)
 
-Backup is **off** until you tap **Connect** on the Drive card and sign into your Google
-account. Uploads then go to a `tryToStealMe` folder in **that** account's Drive and nowhere
-else. For Google Sign-In to work, the build must be registered with a Google OAuth client:
+Backup is **off** until you choose a location. In the app, tap **Choose** on the "Backup
+folder" card — the phone's normal folder picker opens. Pick a location inside Google Drive
+and tap Allow once; the app then **creates a `tryToStealMe` folder there automatically** (you
+don't make it by hand). From then on, each incident is copied into its own dated subfolder —
+`tryToStealMe/2026-12-30_14-05-33/photo.jpg` + `meta.json` — even while the phone is locked.
 
-1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a project.
-2. **APIs & Services → Library →** enable the **Google Drive API**.
-3. **OAuth consent screen:** choose **External**, fill in the basics, and under **Test users**
-   add your own Google account. (The app uses the `drive.file` scope, which only lets it see
-   files it created — it cannot read the rest of your Drive. While the app stays in "testing",
-   only the test users you add can sign in, which is fine for personal use.)
-4. **Credentials → Create credentials → OAuth client ID → Android.**
-   - Package name: `com.trytostealme`
-   - SHA-1: get it with `cd android && ./gradlew signingReport` (use the **debug** variant's
-     SHA-1 for `run-android`; add a second Android client with your **release** keystore's
-     SHA-1 before shipping a release build).
+This uses Android's Storage Access Framework and the **Google account already on your phone** —
+there is **no Google Cloud project, no OAuth client, no SHA-1, and no sign-in**. The app only
+gets access to the one folder you pick; it cannot see anything else in your Drive. Tap **Stop
+backing up** to revoke that access at any time.
 
-No `google-services.json` or client-id constant is needed: Google matches the sign-in request
-by package name + SHA-1 against the Android OAuth client in your project.
+You can point it at any folder a document provider exposes (a local folder, OneDrive, etc.),
+not just Drive.
 
 ## Project layout
 
@@ -109,7 +104,7 @@ android/app/src/main/java/com/trytostealme/
   CaptureService.kt             # foreground service, visible notification, one cycle
   CameraCapture.kt              # Camera2 front still, no preview
   LocationHelper.kt             # fused one-shot fix + Maps link
-  DriveUploader.kt              # optional upload to the user's own Google Drive (REST)
+  BackupWriter.kt               # optional copy of each incident into a picked folder (SAF)
   IncidentStore.kt              # local incident folders + meta.json
   Prefs.kt                      # threshold / counter / armed (SharedPreferences)
   SecurityModule.kt             # React Native bridge
@@ -134,13 +129,13 @@ android/app/src/main/res/xml/device_admin.xml   # <watch-login> policy
   battery optimization; "ignore battery optimization" helps but isn't a guarantee.
 - **Device Admin is legacy.** The failed-unlock callback still works but the Device Admin API is
   de-emphasized by Google. There is no non-admin API that reports failed unlock attempts.
-- **Drive upload needs network at capture time.** If the phone is offline when an incident fires,
-  the upload fails; the incident is still saved locally and the failure is recorded in `meta.json`
-  (`driveError`). There is no automatic retry queue — re-run a test capture while online to verify.
-- **Drive re-consent.** If Google later invalidates the cached grant, an upload can come back as
-  `needs_reconsent`; open the app and tap Connect again.
-- **`drive.file` scope only.** The app can only see/manage files it created, by design — it cannot
-  read the rest of your Drive.
+- **Backup depends on the picked provider.** The folder picker writes through whatever document
+  provider backs the folder (Google Drive app, local storage, etc.). The Google Drive provider's
+  folder picker can be a bit limited depending on the Drive app version; if a write fails it is
+  recorded in `meta.json` (`backedUp: false`, `backupError`) and the incident is still saved
+  locally. If Drive misbehaves, pick a local folder, or add a manual share button instead.
+- **Backup needs the folder reachable at capture time.** For a Drive folder the Drive app handles
+  syncing; if offline, the copy lands once connectivity returns (per the provider's behaviour).
 - **No audio.** Intentional (see above).
 
 ## Android-only
