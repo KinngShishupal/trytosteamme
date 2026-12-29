@@ -79,10 +79,11 @@ Maps link. They are stored in the app's **private internal storage**
 
 ## Backup folder (optional, no setup)
 
-Backup is **off** until you choose a folder. In the app, tap **Choose** on the "Backup
-folder" card — the phone's normal folder picker opens. Pick (or create) a folder inside
-Google Drive and tap Allow once. From then on, each incident's `photo.jpg` and `meta.json`
-are copied into that folder automatically, even while the phone is locked.
+Backup is **off** until you choose a location. In the app, tap **Choose** on the "Backup
+folder" card — the phone's normal folder picker opens. Pick a location inside Google Drive
+and tap Allow once; the app then **creates a `tryToStealMe` folder there automatically** (you
+don't make it by hand). From then on, each incident is copied into its own dated subfolder —
+`tryToStealMe/2026-12-30_14-05-33/photo.jpg` + `meta.json` — even while the phone is locked.
 
 This uses Android's Storage Access Framework and the **Google account already on your phone** —
 there is **no Google Cloud project, no OAuth client, no SHA-1, and no sign-in**. The app only

@@ -17,8 +17,20 @@ import java.io.File
  */
 object BackupWriter {
   private const val TAG = "tts.Backup"
+  const val APP_FOLDER = "tryToStealMe"
 
   data class Result(val saved: Boolean, val error: String?)
+
+  /**
+   * Finds or creates the "tryToStealMe" folder inside the location the user granted, so the
+   * user never has to make it by hand. Returns null if the grant is unusable.
+   */
+  fun ensureAppFolder(ctx: Context, treeUri: Uri): DocumentFile? {
+    val tree = DocumentFile.fromTreeUri(ctx, treeUri) ?: return null
+    if (!tree.canWrite()) return null
+    return tree.findFile(APP_FOLDER)?.takeIf { it.isDirectory }
+      ?: tree.createDirectory(APP_FOLDER)
+  }
 
   fun write(ctx: Context, dir: File): Result {
     val treeUriStr = Prefs.getBackupTreeUri(ctx) ?: return Result(false, "not_configured")
@@ -33,16 +45,16 @@ object BackupWriter {
       return Result(false, "permission_lost")
     }
 
-    val folder = DocumentFile.fromTreeUri(ctx, treeUri)
-    if (folder == null || !folder.canWrite()) {
+    val appFolder = ensureAppFolder(ctx, treeUri)
+    if (appFolder == null) {
       return Result(false, "folder_unwritable")
     }
 
     return try {
       // One subfolder per incident, named by date & time (reuse it on a retry).
       val subName = folderNameFor(dir.name)
-      val sub = folder.findFile(subName)?.takeIf { it.isDirectory }
-        ?: folder.createDirectory(subName)
+      val sub = appFolder.findFile(subName)?.takeIf { it.isDirectory }
+        ?: appFolder.createDirectory(subName)
       if (sub == null) {
         Log.w(TAG, "Could not create incident subfolder")
         return Result(false, "subfolder_failed")

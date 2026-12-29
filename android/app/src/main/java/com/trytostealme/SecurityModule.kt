@@ -62,9 +62,23 @@ class SecurityModule(private val reactContext: ReactApplicationContext) :
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
           Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         reactContext.contentResolver.takePersistableUriPermission(uri, flags)
-        val name = DocumentFile.fromTreeUri(reactContext, uri)?.name
-        Prefs.setBackup(reactContext, uri.toString(), name)
-        promise.resolve(name ?: "Selected folder")
+        val parentName = DocumentFile.fromTreeUri(reactContext, uri)?.name
+        // Auto-create the tryToStealMe folder now, so the user never makes it by hand.
+        val appFolder = BackupWriter.ensureAppFolder(reactContext, uri)
+        if (appFolder == null) {
+          promise.reject(
+            "backup_unwritable",
+            "Could not create a folder in that location. Pick somewhere you can write to.",
+          )
+          return
+        }
+        val display = if (parentName != null) {
+          "${BackupWriter.APP_FOLDER} (in $parentName)"
+        } else {
+          BackupWriter.APP_FOLDER
+        }
+        Prefs.setBackup(reactContext, uri.toString(), display)
+        promise.resolve(display)
       } catch (t: Throwable) {
         promise.reject("backup_pick_failed", t)
       }

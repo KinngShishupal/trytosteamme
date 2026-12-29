@@ -270,9 +270,10 @@ function App(): React.JSX.Element {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Backup folder</Text>
           <Text style={styles.cardNote}>
-            Pick a folder in your Google Drive (or anywhere) and each incident
-            is copied there automatically, so you still have it if the phone is
-            lost. Uses the account already on your phone — no sign-in needed.
+            Pick a location in your Google Drive once and the app creates a
+            "tryToStealMe" folder there automatically; every incident is then
+            copied into it, so you still have it if the phone is lost. Uses the
+            account already on your phone — no sign-in needed.
           </Text>
           <View style={styles.statusRow}>
             <Text
