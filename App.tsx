@@ -186,7 +186,14 @@ function App(): React.JSX.Element {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.title}>tryToStealMe</Text>
+        <View style={styles.header}>
+          <Image
+            source={require('./src/assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.title}>tryToStealMe</Text>
+        </View>
         <Text style={styles.subtitle}>
           Visible, on-device intruder catcher. Captures stay on this phone —
           nothing is uploaded.
@@ -373,6 +380,8 @@ function App(): React.JSX.Element {
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: COLORS.bg},
   scroll: {padding: 16, paddingBottom: 48},
+  header: {flexDirection: 'row', alignItems: 'center'},
+  logo: {width: 44, height: 44, marginRight: 10},
   title: {color: COLORS.text, fontSize: 28, fontWeight: '800'},
   subtitle: {color: COLORS.sub, fontSize: 13, marginTop: 4, marginBottom: 16},
   card: {
