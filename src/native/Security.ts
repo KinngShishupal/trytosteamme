@@ -28,8 +28,8 @@ export type Incident = {
   photo: boolean;
   photoPath: string | null;
   location: IncidentLocation | null;
-  driveUploaded?: boolean;
-  driveError?: string;
+  backedUp?: boolean;
+  backupError?: string;
 };
 
 const emitter = SecurityModule ? new NativeEventEmitter(SecurityModule) : null;
@@ -72,12 +72,15 @@ export const Security = {
     SecurityModule.deleteAllIncidents(),
   simulateIncident: (): Promise<boolean> => SecurityModule.simulateIncident(),
 
-  // Google Drive backup (your own account)
-  isDriveConnected: (): Promise<boolean> => SecurityModule.isDriveConnected(),
-  getDriveAccount: (): Promise<string | null> =>
-    SecurityModule.getDriveAccount(),
-  connectDrive: (): Promise<string> => SecurityModule.connectDrive(),
-  disconnectDrive: (): Promise<boolean> => SecurityModule.disconnectDrive(),
+  // Backup folder (e.g. a Google Drive folder, picked with the folder picker)
+  isBackupConfigured: (): Promise<boolean> =>
+    SecurityModule.isBackupConfigured(),
+  getBackupFolder: (): Promise<string | null> =>
+    SecurityModule.getBackupFolder(),
+  // Returns the chosen folder's name, or null if the user cancelled.
+  chooseBackupFolder: (): Promise<string | null> =>
+    SecurityModule.chooseBackupFolder(),
+  clearBackupFolder: (): Promise<boolean> => SecurityModule.clearBackupFolder(),
 
   // Event when a capture finishes while the app is open
   onIncident: (cb: (id: string) => void) => {

@@ -7,16 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.documentfile.provider.DocumentFile
 import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.common.api.Scope
 import java.lang.ref.WeakReference
 
 /**
@@ -30,8 +27,7 @@ class SecurityModule(private val reactContext: ReactApplicationContext) :
   companion object {
     const val NAME = "SecurityModule"
     const val EVENT_INCIDENT = "onIncident"
-    private const val RC_SIGN_IN = 9001
-    private const val DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+    private const val RC_PICK_TREE = 9100
 
     private var ctxRef: WeakReference<ReactApplicationContext>? = null
 
@@ -44,7 +40,7 @@ class SecurityModule(private val reactContext: ReactApplicationContext) :
     }
   }
 
-  private var pendingDrivePromise: Promise? = null
+  private var pendingFolderPromise: Promise? = null
 
   private val activityListener = object : BaseActivityEventListener() {
     override fun onActivityResult(
@@ -53,24 +49,24 @@ class SecurityModule(private val reactContext: ReactApplicationContext) :
       resultCode: Int,
       data: Intent?,
     ) {
-      if (requestCode != RC_SIGN_IN) return
-      val promise = pendingDrivePromise ?: return
-      pendingDrivePromise = null
+      if (requestCode != RC_PICK_TREE) return
+      val promise = pendingFolderPromise ?: return
+      pendingFolderPromise = null
+      val uri = data?.data
+      if (resultCode != Activity.RESULT_OK || uri == null) {
+        promise.resolve(null) // user cancelled
+        return
+      }
       try {
-        val account = GoogleSignIn.getSignedInAccountFromIntent(data)
-          .getResult(ApiException::class.java)
-        val email = account.email
-        if (email.isNullOrEmpty()) {
-          promise.reject("drive_no_email", "No account email returned")
-        } else {
-          Prefs.setDriveAccount(reactContext, email)
-          Prefs.setDriveFolderId(reactContext, null) // re-resolve folder for the new account
-          promise.resolve(email)
-        }
-      } catch (e: ApiException) {
-        promise.reject("drive_signin_failed", "Sign-in failed (code ${e.statusCode})", e)
+        // Persist read+write access so the capture service can write later, even after reboot.
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+          Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        reactContext.contentResolver.takePersistableUriPermission(uri, flags)
+        val name = DocumentFile.fromTreeUri(reactContext, uri)?.name
+        Prefs.setBackup(reactContext, uri.toString(), name)
+        promise.resolve(name ?: "Selected folder")
       } catch (t: Throwable) {
-        promise.reject("drive_signin_failed", t)
+        promise.reject("backup_pick_failed", t)
       }
     }
   }
@@ -82,49 +78,54 @@ class SecurityModule(private val reactContext: ReactApplicationContext) :
 
   override fun getName(): String = NAME
 
-  private fun googleSignInOptions(): GoogleSignInOptions =
-    GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-      .requestEmail()
-      .requestScopes(Scope(DRIVE_SCOPE))
-      .build()
-
-  // --- Google Drive backup (user's own account) -----------------------------
+  // --- Backup folder (e.g. a Google Drive folder, via the folder picker) ------
 
   @ReactMethod
-  fun isDriveConnected(promise: Promise) =
-    promise.resolve(Prefs.isDriveConnected(reactContext))
+  fun isBackupConfigured(promise: Promise) =
+    promise.resolve(Prefs.isBackupConfigured(reactContext))
 
   @ReactMethod
-  fun getDriveAccount(promise: Promise) =
-    promise.resolve(Prefs.getDriveAccount(reactContext))
+  fun getBackupFolder(promise: Promise) =
+    promise.resolve(Prefs.getBackupFolderName(reactContext))
 
   @ReactMethod
-  fun connectDrive(promise: Promise) {
+  fun chooseBackupFolder(promise: Promise) {
     val activity = currentActivity
     if (activity == null) {
-      promise.reject("no_activity", "App must be in the foreground to connect Drive")
+      promise.reject("no_activity", "App must be in the foreground to pick a folder")
       return
     }
     try {
-      pendingDrivePromise = promise
-      val client = GoogleSignIn.getClient(activity, googleSignInOptions())
-      activity.startActivityForResult(client.signInIntent, RC_SIGN_IN)
+      pendingFolderPromise = promise
+      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+        addFlags(
+          Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        )
+      }
+      activity.startActivityForResult(intent, RC_PICK_TREE)
     } catch (t: Throwable) {
-      pendingDrivePromise = null
-      promise.reject("drive_connect_failed", t)
+      pendingFolderPromise = null
+      promise.reject("backup_pick_failed", t)
     }
   }
 
   @ReactMethod
-  fun disconnectDrive(promise: Promise) {
+  fun clearBackupFolder(promise: Promise) {
     try {
-      val client = GoogleSignIn.getClient(reactContext, googleSignInOptions())
-      client.signOut()
-      Prefs.setDriveAccount(reactContext, null)
-      Prefs.setDriveFolderId(reactContext, null)
+      Prefs.getBackupTreeUri(reactContext)?.let { uriStr ->
+        runCatching {
+          reactContext.contentResolver.releasePersistableUriPermission(
+            Uri.parse(uriStr),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+          )
+        }
+      }
+      Prefs.clearBackup(reactContext)
       promise.resolve(true)
     } catch (t: Throwable) {
-      promise.reject("drive_disconnect_failed", t)
+      promise.reject("backup_clear_failed", t)
     }
   }
 
