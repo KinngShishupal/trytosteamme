@@ -1,118 +1,463 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
+ * tryToStealMe — a VISIBLE, on-device intruder catcher.
  *
- * @format
+ * After a configurable number of failed unlock attempts it runs ONE capture cycle
+ * (front-camera photo + one GPS fix), shows a visible notification while doing so, and
+ * saves the result to this device only. Nothing is uploaded anywhere.
  */
 
-import React from 'react';
-import type {PropsWithChildren} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
+  Alert,
+  Image,
+  Linking,
   SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
+  Switch,
   Text,
-  useColorScheme,
+  TouchableOpacity,
   View,
 } from 'react-native';
-
 import {
-  Colors,
-  DebugInstructions,
-  Header,
-  LearnMoreLinks,
-  ReloadInstructions,
-} from 'react-native/Libraries/NewAppScreen';
+  Incident,
+  Security,
+  requestBackgroundLocation,
+  requestForegroundPermissions,
+} from './src/native/Security';
 
-type SectionProps = PropsWithChildren<{
-  title: string;
-}>;
+const COLORS = {
+  bg: '#0e1116',
+  card: '#171c24',
+  text: '#e6edf3',
+  sub: '#9aa7b4',
+  ok: '#3fb950',
+  bad: '#f85149',
+  accent: '#58a6ff',
+  line: '#232a33',
+};
 
-function Section({children, title}: SectionProps): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
+function StatusRow({
+  label,
+  ok,
+  actionLabel,
+  onAction,
+}: {
+  label: string;
+  ok: boolean;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
-    <View style={styles.sectionContainer}>
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: isDarkMode ? Colors.white : Colors.black,
-          },
-        ]}>
-        {title}
+    <View style={styles.statusRow}>
+      <Text style={[styles.dot, {color: ok ? COLORS.ok : COLORS.bad}]}>
+        {ok ? '●' : '○'}
       </Text>
-      <Text
-        style={[
-          styles.sectionDescription,
-          {
-            color: isDarkMode ? Colors.light : Colors.dark,
-          },
-        ]}>
-        {children}
-      </Text>
+      <Text style={styles.statusLabel}>{label}</Text>
+      {actionLabel && onAction ? (
+        <TouchableOpacity style={styles.smallBtn} onPress={onAction}>
+          <Text style={styles.smallBtnText}>{actionLabel}</Text>
+        </TouchableOpacity>
+      ) : (
+        <Text
+          style={[styles.statusValue, {color: ok ? COLORS.ok : COLORS.bad}]}>
+          {ok ? 'OK' : 'Needs setup'}
+        </Text>
+      )}
     </View>
   );
 }
 
 function App(): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
+  const [adminActive, setAdminActive] = useState(false);
+  const [battOk, setBattOk] = useState(false);
+  const [armed, setArmed] = useState(true);
+  const [threshold, setThreshold] = useState(3);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [driveAccount, setDriveAccount] = useState<string | null>(null);
 
-  const backgroundStyle = {
-    backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
-  };
+  const refresh = useCallback(async () => {
+    try {
+      const [a, b, arm, th, list, drive] = await Promise.all([
+        Security.isAdminActive(),
+        Security.isIgnoringBatteryOptimizations(),
+        Security.isArmed(),
+        Security.getThreshold(),
+        Security.listIncidents(),
+        Security.getDriveAccount(),
+      ]);
+      setAdminActive(a);
+      setBattOk(b);
+      setArmed(arm);
+      setThreshold(th);
+      setIncidents(list);
+      setDriveAccount(drive);
+    } catch (e) {
+      console.warn('refresh failed', e);
+    }
+  }, []);
+
+  const connectDrive = useCallback(async () => {
+    try {
+      const email = await Security.connectDrive();
+      setDriveAccount(email);
+    } catch (e: any) {
+      Alert.alert(
+        'Could not connect Drive',
+        'Make sure this build has a matching Google OAuth client (see the README). ' +
+          (e?.message ?? ''),
+      );
+    }
+  }, []);
+
+  const disconnectDrive = useCallback(async () => {
+    await Security.disconnectDrive();
+    setDriveAccount(null);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const sub = Security.onIncident(() => refresh());
+    return () => sub.remove();
+  }, [refresh]);
+
+  const grantPermissions = useCallback(async () => {
+    await requestForegroundPermissions();
+    const bg = await requestBackgroundLocation();
+    if (bg !== 'granted') {
+      Alert.alert(
+        'Background location',
+        'For a location fix to work after failed unlocks, choose "Allow all the time" for location in the app settings.',
+      );
+    }
+    refresh();
+  }, [refresh]);
+
+  const changeThreshold = useCallback(
+    async (delta: number) => {
+      const next = Math.max(1, Math.min(10, threshold + delta));
+      const saved = await Security.setThreshold(next);
+      setThreshold(saved);
+    },
+    [threshold],
+  );
+
+  const toggleArmed = useCallback(async (value: boolean) => {
+    const saved = await Security.setArmed(value);
+    setArmed(saved);
+  }, []);
+
+  const runTest = useCallback(() => {
+    Alert.alert(
+      'Run a test capture?',
+      'This immediately takes a front-camera photo and location, with a visible notification, and saves it locally. Nothing is uploaded.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Run test',
+          onPress: async () => {
+            await Security.simulateIncident();
+            setTimeout(refresh, 4000);
+          },
+        },
+      ],
+    );
+  }, [refresh]);
+
+  const deleteIncident = useCallback(
+    (id: string) => {
+      Alert.alert('Delete incident?', 'This removes it from the device.', [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await Security.deleteIncident(id);
+            refresh();
+          },
+        },
+      ]);
+    },
+    [refresh],
+  );
+
+  const ready = adminActive;
 
   return (
-    <SafeAreaView style={backgroundStyle}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={backgroundStyle.backgroundColor}
-      />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        style={backgroundStyle}>
-        <Header />
-        <View
-          style={{
-            backgroundColor: isDarkMode ? Colors.black : Colors.white,
-          }}>
-          <Section title="Step One">
-            Edit <Text style={styles.highlight}>App.tsx</Text> to change this
-            screen and then come back to see your edits.
-          </Section>
-          <Section title="See Your Changes">
-            <ReloadInstructions />
-          </Section>
-          <Section title="Debug">
-            <DebugInstructions />
-          </Section>
-          <Section title="Learn More">
-            Read the docs to discover what to do next:
-          </Section>
-          <LearnMoreLinks />
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.title}>tryToStealMe</Text>
+        <Text style={styles.subtitle}>
+          Visible, on-device intruder catcher. Captures stay on this phone —
+          nothing is uploaded.
+        </Text>
+
+        {/* Setup */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Setup</Text>
+          <StatusRow
+            label="Device Admin (watch failed unlocks)"
+            ok={adminActive}
+            actionLabel={adminActive ? 'Disable' : 'Enable'}
+            onAction={async () => {
+              if (adminActive) {
+                await Security.removeAdmin();
+              } else {
+                await Security.requestAdmin();
+              }
+              setTimeout(refresh, 800);
+            }}
+          />
+          <StatusRow
+            label="Ignore battery optimization"
+            ok={battOk}
+            actionLabel={battOk ? undefined : 'Fix'}
+            onAction={
+              battOk
+                ? undefined
+                : async () => {
+                    await Security.requestIgnoreBatteryOptimizations();
+                    setTimeout(refresh, 800);
+                  }
+            }
+          />
+          <StatusRow
+            label="Camera / location / notification permissions"
+            ok={ready}
+            actionLabel="Grant"
+            onAction={grantPermissions}
+          />
+          <TouchableOpacity
+            style={styles.linkBtn}
+            onPress={Security.openAppSettings}>
+            <Text style={styles.linkText}>Open app settings</Text>
+          </TouchableOpacity>
         </View>
+
+        {/* Behaviour */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Behaviour</Text>
+          <View style={styles.statusRow}>
+            <Text style={styles.statusLabel}>
+              Armed (capture on failed unlocks)
+            </Text>
+            <Switch value={armed} onValueChange={toggleArmed} />
+          </View>
+          <View style={styles.statusRow}>
+            <Text style={styles.statusLabel}>
+              Failed attempts before capture
+            </Text>
+            <View style={styles.stepper}>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => changeThreshold(-1)}>
+                <Text style={styles.stepBtnText}>−</Text>
+              </TouchableOpacity>
+              <Text style={styles.stepValue}>{threshold}</Text>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => changeThreshold(1)}>
+                <Text style={styles.stepBtnText}>+</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          <TouchableOpacity style={styles.testBtn} onPress={runTest}>
+            <Text style={styles.testBtnText}>Run a test capture</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Google Drive backup */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Google Drive backup</Text>
+          <Text style={styles.cardNote}>
+            Uploads each incident to a "tryToStealMe" folder in your own Drive,
+            so you still have it if the phone is lost. Only your signed-in
+            account is used.
+          </Text>
+          <View style={styles.statusRow}>
+            <Text
+              style={[
+                styles.dot,
+                {color: driveAccount ? COLORS.ok : COLORS.bad},
+              ]}>
+              {driveAccount ? '●' : '○'}
+            </Text>
+            <Text style={styles.statusLabel} numberOfLines={1}>
+              {driveAccount ?? 'Not connected'}
+            </Text>
+            <TouchableOpacity
+              style={styles.smallBtn}
+              onPress={driveAccount ? disconnectDrive : connectDrive}>
+              <Text style={styles.smallBtnText}>
+                {driveAccount ? 'Disconnect' : 'Connect'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Incidents */}
+        <View style={styles.card}>
+          <View style={styles.incidentsHeader}>
+            <Text style={styles.cardTitle}>Incidents ({incidents.length})</Text>
+            <TouchableOpacity onPress={refresh}>
+              <Text style={styles.linkText}>Refresh</Text>
+            </TouchableOpacity>
+          </View>
+
+          {incidents.length === 0 ? (
+            <Text style={styles.empty}>No incidents recorded yet.</Text>
+          ) : (
+            incidents.map(inc => (
+              <View key={inc.id} style={styles.incident}>
+                {inc.photoPath ? (
+                  <Image
+                    source={{uri: 'file://' + inc.photoPath}}
+                    style={styles.thumb}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbEmpty]}>
+                    <Text style={styles.thumbEmptyText}>No photo</Text>
+                  </View>
+                )}
+                <View style={styles.incidentBody}>
+                  <Text style={styles.incidentTime}>{inc.timeIso}</Text>
+                  <Text style={styles.incidentReason}>{inc.reason}</Text>
+                  {inc.location ? (
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL(inc.location!.mapsLink)}>
+                      <Text style={styles.mapLink}>Open location in Maps</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text style={styles.noLoc}>No location</Text>
+                  )}
+                  <Text
+                    style={[
+                      styles.driveBadge,
+                      {color: inc.driveUploaded ? COLORS.ok : COLORS.sub},
+                    ]}>
+                    {inc.driveUploaded
+                      ? 'Backed up to Drive'
+                      : driveAccount
+                      ? 'Not backed up'
+                      : 'Local only'}
+                  </Text>
+                  <TouchableOpacity onPress={() => deleteIncident(inc.id)}>
+                    <Text style={styles.deleteLink}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        <Text style={styles.footer}>
+          This app shows a notification every time it captures and keeps
+          everything on this device. It is meant for protecting a phone you own.
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionContainer: {
-    marginTop: 32,
-    paddingHorizontal: 24,
+  safe: {flex: 1, backgroundColor: COLORS.bg},
+  scroll: {padding: 16, paddingBottom: 48},
+  title: {color: COLORS.text, fontSize: 28, fontWeight: '800'},
+  subtitle: {color: COLORS.sub, fontSize: 13, marginTop: 4, marginBottom: 16},
+  card: {
+    backgroundColor: COLORS.card,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: COLORS.line,
   },
-  sectionTitle: {
-    fontSize: 24,
+  cardTitle: {
+    color: COLORS.text,
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  cardNote: {color: COLORS.sub, fontSize: 12, lineHeight: 17, marginBottom: 8},
+  driveBadge: {fontSize: 11, marginTop: 6, fontWeight: '600'},
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  dot: {fontSize: 16, width: 20},
+  statusLabel: {color: COLORS.text, flex: 1, fontSize: 14},
+  statusValue: {fontSize: 12, fontWeight: '700'},
+  smallBtn: {
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  smallBtnText: {color: '#06121f', fontWeight: '700', fontSize: 12},
+  linkBtn: {marginTop: 8},
+  linkText: {color: COLORS.accent, fontSize: 13, fontWeight: '600'},
+  stepper: {flexDirection: 'row', alignItems: 'center'},
+  stepBtn: {
+    backgroundColor: COLORS.line,
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: {color: COLORS.text, fontSize: 20, fontWeight: '700'},
+  stepValue: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '700',
+    minWidth: 36,
+    textAlign: 'center',
+  },
+  testBtn: {
+    marginTop: 12,
+    backgroundColor: COLORS.line,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  testBtnText: {color: COLORS.accent, fontWeight: '700'},
+  incidentsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  empty: {color: COLORS.sub, fontStyle: 'italic'},
+  incident: {
+    flexDirection: 'row',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  thumb: {width: 72, height: 96, borderRadius: 8, backgroundColor: COLORS.line},
+  thumbEmpty: {alignItems: 'center', justifyContent: 'center'},
+  thumbEmptyText: {color: COLORS.sub, fontSize: 11},
+  incidentBody: {flex: 1, marginLeft: 12},
+  incidentTime: {color: COLORS.text, fontSize: 13, fontWeight: '700'},
+  incidentReason: {color: COLORS.sub, fontSize: 12, marginTop: 2},
+  mapLink: {
+    color: COLORS.accent,
+    fontSize: 13,
+    marginTop: 6,
     fontWeight: '600',
   },
-  sectionDescription: {
+  noLoc: {color: COLORS.sub, fontSize: 12, marginTop: 6},
+  deleteLink: {
+    color: COLORS.bad,
+    fontSize: 12,
     marginTop: 8,
-    fontSize: 18,
-    fontWeight: '400',
+    fontWeight: '600',
   },
-  highlight: {
-    fontWeight: '700',
-  },
+  footer: {color: COLORS.sub, fontSize: 12, lineHeight: 18, marginTop: 4},
 });
 
 export default App;
