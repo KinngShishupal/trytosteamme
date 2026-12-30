@@ -11,6 +11,7 @@ import {
   Alert,
   Image,
   Linking,
+  Modal,
   PermissionsAndroid,
   SafeAreaView,
   ScrollView,
@@ -21,6 +22,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {PRIVACY_EFFECTIVE, PRIVACY_POLICY} from './src/privacyPolicy';
 import {
   Incident,
   Security,
@@ -87,6 +89,7 @@ function App(): React.JSX.Element {
   const [backupFolder, setBackupFolder] = useState<string | null>(null);
   const [driveAccount, setDriveAccount] = useState<string | null>(null);
   const [permsOk, setPermsOk] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -513,7 +516,32 @@ function App(): React.JSX.Element {
           This app shows a notification every time it captures and keeps
           everything on this device. It is meant for protecting a phone you own.
         </Text>
+        <TouchableOpacity
+          style={styles.privacyLink}
+          onPress={() => setShowPrivacy(true)}>
+          <Text style={styles.privacyLinkText}>Privacy policy</Text>
+        </TouchableOpacity>
       </ScrollView>
+
+      <Modal
+        visible={showPrivacy}
+        animationType="slide"
+        onRequestClose={() => setShowPrivacy(false)}>
+        <SafeAreaView style={styles.safe}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Privacy policy</Text>
+            <TouchableOpacity onPress={() => setShowPrivacy(false)}>
+              <Text style={styles.modalClose}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={styles.modalScroll}>
+            <Text style={styles.modalEffective}>
+              Effective date: {PRIVACY_EFFECTIVE}
+            </Text>
+            <Text style={styles.modalBody}>{PRIVACY_POLICY}</Text>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -684,6 +712,31 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footer: {color: COLORS.sub, fontSize: 12, lineHeight: 18, marginTop: 4},
+  privacyLink: {marginTop: 14, alignItems: 'center'},
+  privacyLinkText: {
+    color: COLORS.accent,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.line,
+  },
+  modalTitle: {color: COLORS.text, fontSize: 18, fontWeight: '800'},
+  modalClose: {color: COLORS.accent, fontSize: 15, fontWeight: '700'},
+  modalScroll: {padding: 16, paddingBottom: 48},
+  modalEffective: {
+    color: COLORS.sub,
+    fontSize: 12,
+    marginBottom: 12,
+    fontStyle: 'italic',
+  },
+  modalBody: {color: COLORS.text, fontSize: 13, lineHeight: 20},
 });
 
 export default App;
