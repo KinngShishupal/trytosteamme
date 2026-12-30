@@ -11,6 +11,7 @@ import {
   Alert,
   Image,
   Linking,
+  PermissionsAndroid,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -38,32 +39,40 @@ const COLORS = {
   line: '#232a33',
 };
 
-function StatusRow({
-  label,
-  ok,
+function Step({
+  n,
+  title,
+  desc,
+  done,
   actionLabel,
   onAction,
 }: {
-  label: string;
-  ok: boolean;
+  n: string | number;
+  title: string;
+  desc: string;
+  done: boolean;
   actionLabel?: string;
   onAction?: () => void;
 }) {
   return (
-    <View style={styles.statusRow}>
-      <Text style={[styles.dot, {color: ok ? COLORS.ok : COLORS.bad}]}>
-        {ok ? '●' : '○'}
-      </Text>
-      <Text style={styles.statusLabel}>{label}</Text>
+    <View style={styles.step}>
+      <View style={[styles.stepNum, done && styles.stepNumDone]}>
+        <Text style={styles.stepNumText}>{done ? '✓' : n}</Text>
+      </View>
+      <View style={styles.stepBody}>
+        <Text style={styles.stepTitle}>{title}</Text>
+        <Text style={styles.stepDesc}>{desc}</Text>
+      </View>
       {actionLabel && onAction ? (
-        <TouchableOpacity style={styles.smallBtn} onPress={onAction}>
-          <Text style={styles.smallBtnText}>{actionLabel}</Text>
+        <TouchableOpacity
+          style={[styles.smallBtn, done && styles.smallBtnGhost]}
+          onPress={onAction}>
+          <Text style={[styles.smallBtnText, done && styles.smallBtnGhostText]}>
+            {actionLabel}
+          </Text>
         </TouchableOpacity>
       ) : (
-        <Text
-          style={[styles.statusValue, {color: ok ? COLORS.ok : COLORS.bad}]}>
-          {ok ? 'OK' : 'Needs setup'}
-        </Text>
+        <Text style={styles.stepDoneTag}>{done ? 'Done' : ''}</Text>
       )}
     </View>
   );
@@ -77,6 +86,7 @@ function App(): React.JSX.Element {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [backupFolder, setBackupFolder] = useState<string | null>(null);
   const [driveAccount, setDriveAccount] = useState<string | null>(null);
+  const [permsOk, setPermsOk] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -96,6 +106,13 @@ function App(): React.JSX.Element {
       setIncidents(list);
       setBackupFolder(folder);
       setDriveAccount(drive);
+      const [cam, loc] = await Promise.all([
+        PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA),
+        PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        ),
+      ]);
+      setPermsOk(cam && loc);
     } catch (e) {
       console.warn('refresh failed', e);
     }
@@ -202,7 +219,14 @@ function App(): React.JSX.Element {
     [refresh],
   );
 
-  const ready = adminActive;
+  const protectedOn = adminActive && permsOk && armed;
+  const nextHint = !adminActive
+    ? 'Start with Step 1 below.'
+    : !permsOk
+    ? 'Next: do Step 2 (allow camera & location).'
+    : !armed
+    ? 'Almost there — turn on "Arm" under "When it triggers".'
+    : '';
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -217,17 +241,39 @@ function App(): React.JSX.Element {
           <Text style={styles.title}>tryToStealMe</Text>
         </View>
         <Text style={styles.subtitle}>
-          Visible, on-device intruder catcher. Captures stay on this phone —
-          nothing is uploaded.
+          Visible, on-device intruder catcher. Captures stay on this phone
+          unless you turn on cloud backup.
         </Text>
 
-        {/* Setup */}
+        {/* Readiness banner */}
+        <View
+          style={[
+            styles.banner,
+            protectedOn ? styles.bannerOn : styles.bannerOff,
+          ]}>
+          <Text style={styles.bannerTitle}>
+            {protectedOn ? '🛡  Protection is ON' : '⚙  Finish setup'}
+          </Text>
+          <Text style={styles.bannerText}>
+            {protectedOn
+              ? `After ${threshold} failed unlocks, this phone takes a front-camera photo + location and alerts you.${
+                  battOk
+                    ? ''
+                    : ' Tip: do Step 3 so it keeps running in the background.'
+                }`
+              : `Do the numbered steps below to start protecting this phone. ${nextHint}`}
+          </Text>
+        </View>
+
+        {/* Get started */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Setup</Text>
-          <StatusRow
-            label="Device Admin (watch failed unlocks)"
-            ok={adminActive}
-            actionLabel={adminActive ? 'Disable' : 'Enable'}
+          <Text style={styles.cardTitle}>Get started</Text>
+          <Step
+            n={1}
+            title="Turn on Device Admin"
+            desc="Lets the app notice failed unlock attempts. Required. (To uninstall later, turn this off first.)"
+            done={adminActive}
+            actionLabel={adminActive ? 'Turn off' : 'Turn on'}
             onAction={async () => {
               if (adminActive) {
                 await Security.removeAdmin();
@@ -237,10 +283,20 @@ function App(): React.JSX.Element {
               setTimeout(refresh, 800);
             }}
           />
-          <StatusRow
-            label="Ignore battery optimization"
-            ok={battOk}
-            actionLabel={battOk ? undefined : 'Fix'}
+          <Step
+            n={2}
+            title="Allow camera & location"
+            desc="So it can take the intruder photo and a location fix. Choose “Allow all the time” for location. Required."
+            done={permsOk}
+            actionLabel={permsOk ? undefined : 'Allow'}
+            onAction={permsOk ? undefined : grantPermissions}
+          />
+          <Step
+            n={3}
+            title="Allow unrestricted battery"
+            desc="Stops Android from pausing the app in the background. Recommended."
+            done={battOk}
+            actionLabel={battOk ? undefined : 'Allow'}
             onAction={
               battOk
                 ? undefined
@@ -250,25 +306,25 @@ function App(): React.JSX.Element {
                   }
             }
           />
-          <StatusRow
-            label="Camera / location / notification permissions"
-            ok={ready}
-            actionLabel="Grant"
-            onAction={grantPermissions}
-          />
           <TouchableOpacity
             style={styles.linkBtn}
             onPress={Security.openAppSettings}>
-            <Text style={styles.linkText}>Open app settings</Text>
+            <Text style={styles.linkText}>
+              A permission stuck? Open app settings
+            </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Behaviour */}
+        {/* When it triggers */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Behaviour</Text>
+          <Text style={styles.cardTitle}>When it triggers</Text>
+          <Text style={styles.cardNote}>
+            Capture runs only while “Arm” is on. Set how many wrong unlocks it
+            waits for first.
+          </Text>
           <View style={styles.statusRow}>
             <Text style={styles.statusLabel}>
-              Armed (capture on failed unlocks)
+              Arm (capture on failed unlocks)
             </Text>
             <Switch value={armed} onValueChange={toggleArmed} />
           </View>
@@ -291,29 +347,47 @@ function App(): React.JSX.Element {
             </View>
           </View>
           <TouchableOpacity style={styles.testBtn} onPress={runTest}>
-            <Text style={styles.testBtnText}>Run a test capture</Text>
+            <Text style={styles.testBtnText}>Run a test capture now</Text>
           </TouchableOpacity>
+          <Text style={styles.cardHint}>
+            Tip: a test capture is the easiest way to check everything works —
+            and it's what first creates your Drive folder if backup is on.
+          </Text>
         </View>
 
         {/* Backup */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Backup to Google Drive</Text>
+          <Text style={styles.cardTitle}>Cloud backup (optional)</Text>
           <Text style={styles.cardNote}>
-            Keep a copy off the phone so you still have it if the device is
-            lost. Pick one of the two ways below.
+            Keep a copy off the phone so you still have the evidence if the
+            device is lost. Two ways — pick one.
           </Text>
 
-          {/* Option 1: automatic Drive API */}
-          <Text style={styles.optionLabel}>Automatic (recommended)</Text>
-          <Text style={styles.cardNote}>
-            Sign in once; the app creates a "tryToStealMe" folder in your Drive
-            and uploads every incident into a dated sub-folder — no picking.
+          {/* Option 1: automatic Drive */}
+          <Text style={styles.optionLabel}>
+            Automatic — Google Drive (recommended)
           </Text>
+          <View style={styles.howRow}>
+            <Text style={styles.howNum}>1.</Text>
+            <Text style={styles.howText}>
+              Tap <Text style={styles.bold}>Connect</Text> and sign in with
+              Google. On the permission screen, tap{' '}
+              <Text style={styles.bold}>Allow</Text> so it can save to Drive.
+            </Text>
+          </View>
+          <View style={styles.howRow}>
+            <Text style={styles.howNum}>2.</Text>
+            <Text style={styles.howText}>
+              That's it. On the next capture the app makes a{' '}
+              <Text style={styles.bold}>tryToStealMe</Text> folder in your Drive
+              and uploads each incident into a dated sub-folder.
+            </Text>
+          </View>
           <View style={styles.statusRow}>
             <Text
               style={[
                 styles.dot,
-                {color: driveAccount ? COLORS.ok : COLORS.bad},
+                {color: driveAccount ? COLORS.ok : COLORS.sub},
               ]}>
               {driveAccount ? '●' : '○'}
             </Text>
@@ -321,9 +395,16 @@ function App(): React.JSX.Element {
               {driveAccount ?? 'Not connected'}
             </Text>
             <TouchableOpacity
-              style={styles.smallBtn}
+              style={[
+                styles.smallBtn,
+                driveAccount ? styles.smallBtnGhost : null,
+              ]}
               onPress={driveAccount ? disconnectDrive : connectDrive}>
-              <Text style={styles.smallBtnText}>
+              <Text
+                style={[
+                  styles.smallBtnText,
+                  driveAccount ? styles.smallBtnGhostText : null,
+                ]}>
                 {driveAccount ? 'Disconnect' : 'Connect'}
               </Text>
             </TouchableOpacity>
@@ -331,17 +412,17 @@ function App(): React.JSX.Element {
 
           {/* Option 2: manual folder picker */}
           <Text style={[styles.optionLabel, styles.optionLabelSpaced]}>
-            Or choose a folder manually
+            Advanced — pick a folder instead
           </Text>
           <Text style={styles.cardNote}>
-            Pick any folder you can write to; the app makes a "tryToStealMe"
+            Choose any folder you can write to; the app makes a tryToStealMe
             folder inside it. Used only when Drive above isn't connected.
           </Text>
           <View style={styles.statusRow}>
             <Text
               style={[
                 styles.dot,
-                {color: backupFolder ? COLORS.ok : COLORS.bad},
+                {color: backupFolder ? COLORS.ok : COLORS.sub},
               ]}>
               {backupFolder ? '●' : '○'}
             </Text>
@@ -466,6 +547,66 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cardNote: {color: COLORS.sub, fontSize: 12, lineHeight: 17, marginBottom: 8},
+  cardHint: {
+    color: COLORS.sub,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 10,
+    fontStyle: 'italic',
+  },
+  banner: {
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+  },
+  bannerOn: {backgroundColor: '#12241a', borderColor: COLORS.ok},
+  bannerOff: {backgroundColor: '#1b2030', borderColor: COLORS.accent},
+  bannerTitle: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  bannerText: {color: COLORS.sub, fontSize: 12.5, lineHeight: 18},
+  step: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  stepNum: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    marginTop: 1,
+  },
+  stepNumDone: {backgroundColor: COLORS.ok},
+  stepNumText: {color: COLORS.text, fontWeight: '800', fontSize: 13},
+  stepBody: {flex: 1, marginRight: 8},
+  stepTitle: {color: COLORS.text, fontSize: 14, fontWeight: '700'},
+  stepDesc: {color: COLORS.sub, fontSize: 12, lineHeight: 16, marginTop: 2},
+  stepDoneTag: {
+    color: COLORS.ok,
+    fontSize: 12,
+    fontWeight: '700',
+    alignSelf: 'center',
+  },
+  smallBtnGhost: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: COLORS.line,
+  },
+  smallBtnGhostText: {color: COLORS.sub},
+  howRow: {flexDirection: 'row', marginBottom: 6},
+  howNum: {color: COLORS.accent, fontSize: 12, fontWeight: '800', width: 18},
+  howText: {color: COLORS.sub, fontSize: 12, lineHeight: 17, flex: 1},
+  bold: {color: COLORS.text, fontWeight: '700'},
   driveBadge: {fontSize: 11, marginTop: 6, fontWeight: '600'},
   backupError: {fontSize: 10, marginTop: 2, color: COLORS.bad},
   statusRow: {
