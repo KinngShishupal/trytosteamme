@@ -76,16 +76,18 @@ function App(): React.JSX.Element {
   const [threshold, setThreshold] = useState(3);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [backupFolder, setBackupFolder] = useState<string | null>(null);
+  const [driveAccount, setDriveAccount] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [a, b, arm, th, list, folder] = await Promise.all([
+      const [a, b, arm, th, list, folder, drive] = await Promise.all([
         Security.isAdminActive(),
         Security.isIgnoringBatteryOptimizations(),
         Security.isArmed(),
         Security.getThreshold(),
         Security.listIncidents(),
         Security.getBackupFolder(),
+        Security.getDriveAccount(),
       ]);
       setAdminActive(a);
       setBattOk(b);
@@ -93,6 +95,7 @@ function App(): React.JSX.Element {
       setThreshold(th);
       setIncidents(list);
       setBackupFolder(folder);
+      setDriveAccount(drive);
     } catch (e) {
       console.warn('refresh failed', e);
     }
@@ -112,6 +115,25 @@ function App(): React.JSX.Element {
   const clearBackupFolder = useCallback(async () => {
     await Security.clearBackupFolder();
     setBackupFolder(null);
+  }, []);
+
+  const connectDrive = useCallback(async () => {
+    try {
+      const email = await Security.connectDrive();
+      setDriveAccount(email);
+    } catch (e: any) {
+      Alert.alert(
+        'Could not connect Google Drive',
+        (e?.message ?? 'Unknown error') +
+          '\n\nAutomatic Drive backup needs a Google OAuth client set up for ' +
+          'this app. Until then, use the manual folder option below.',
+      );
+    }
+  }, []);
+
+  const disconnectDrive = useCallback(async () => {
+    await Security.disconnectDrive();
+    setDriveAccount(null);
   }, []);
 
   useEffect(() => {
@@ -273,14 +295,47 @@ function App(): React.JSX.Element {
           </TouchableOpacity>
         </View>
 
-        {/* Backup folder */}
+        {/* Backup */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Backup folder</Text>
+          <Text style={styles.cardTitle}>Backup to Google Drive</Text>
           <Text style={styles.cardNote}>
-            Pick a location in your Google Drive once and the app creates a
-            "tryToStealMe" folder there automatically; every incident is then
-            copied into it, so you still have it if the phone is lost. Uses the
-            account already on your phone — no sign-in needed.
+            Keep a copy off the phone so you still have it if the device is
+            lost. Pick one of the two ways below.
+          </Text>
+
+          {/* Option 1: automatic Drive API */}
+          <Text style={styles.optionLabel}>Automatic (recommended)</Text>
+          <Text style={styles.cardNote}>
+            Sign in once; the app creates a "tryToStealMe" folder in your Drive
+            and uploads every incident into a dated sub-folder — no picking.
+          </Text>
+          <View style={styles.statusRow}>
+            <Text
+              style={[
+                styles.dot,
+                {color: driveAccount ? COLORS.ok : COLORS.bad},
+              ]}>
+              {driveAccount ? '●' : '○'}
+            </Text>
+            <Text style={styles.statusLabel} numberOfLines={1}>
+              {driveAccount ?? 'Not connected'}
+            </Text>
+            <TouchableOpacity
+              style={styles.smallBtn}
+              onPress={driveAccount ? disconnectDrive : connectDrive}>
+              <Text style={styles.smallBtnText}>
+                {driveAccount ? 'Disconnect' : 'Connect'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Option 2: manual folder picker */}
+          <Text style={[styles.optionLabel, styles.optionLabelSpaced]}>
+            Or choose a folder manually
+          </Text>
+          <Text style={styles.cardNote}>
+            Pick any folder you can write to; the app makes a "tryToStealMe"
+            folder inside it. Used only when Drive above isn't connected.
           </Text>
           <View style={styles.statusRow}>
             <Text
@@ -306,7 +361,7 @@ function App(): React.JSX.Element {
               style={styles.linkBtn}
               onPress={clearBackupFolder}>
               <Text style={[styles.linkText, {color: COLORS.bad}]}>
-                Stop backing up
+                Stop using this folder
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -382,6 +437,13 @@ const styles = StyleSheet.create({
   scroll: {padding: 16, paddingBottom: 48},
   header: {flexDirection: 'row', alignItems: 'center'},
   logo: {width: 44, height: 44, marginRight: 10},
+  optionLabel: {
+    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  optionLabelSpaced: {marginTop: 14},
   title: {color: COLORS.text, fontSize: 28, fontWeight: '800'},
   subtitle: {color: COLORS.sub, fontSize: 13, marginTop: 4, marginBottom: 16},
   card: {

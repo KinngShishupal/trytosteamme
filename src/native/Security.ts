@@ -82,6 +82,15 @@ export const Security = {
     SecurityModule.chooseBackupFolder(),
   clearBackupFolder: (): Promise<boolean> => SecurityModule.clearBackupFolder(),
 
+  // Automatic Google Drive backup (Drive API). Signs in once, then the app
+  // auto-creates a "tryToStealMe" folder in Drive and uploads each incident.
+  isDriveConnected: (): Promise<boolean> => SecurityModule.isDriveConnected(),
+  getDriveAccount: (): Promise<string | null> =>
+    SecurityModule.getDriveAccount(),
+  // Resolves to the connected account's email, or rejects if sign-in fails.
+  connectDrive: (): Promise<string | null> => SecurityModule.connectDrive(),
+  disconnectDrive: (): Promise<boolean> => SecurityModule.disconnectDrive(),
+
   // Event when a capture finishes while the app is open
   onIncident: (cb: (id: string) => void) => {
     if (!emitter) {

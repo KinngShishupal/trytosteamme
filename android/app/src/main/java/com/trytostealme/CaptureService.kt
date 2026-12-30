@@ -104,18 +104,30 @@ class CaptureService : Service() {
     IncidentStore.writeMeta(dir, meta)
     Log.i(TAG, "Incident saved: ${dir.name} (photo=$gotPhoto)")
 
-    // 3) Optional backup to the folder the user picked (e.g. a Google Drive folder)
+    // 3) Optional backup. Prefer automatic Google Drive (Drive API) if connected,
+    //    otherwise fall back to a folder the user picked manually.
     var backedUp = false
-    if (Prefs.isBackupConfigured(this)) {
-      val result = BackupWriter.write(this, dir)
-      backedUp = result.saved
-      meta.put("backedUp", result.saved)
-      if (result.error != null) meta.put("backupError", result.error)
-      IncidentStore.writeMeta(dir, meta) // record backup status locally
-      Log.i(TAG, "Backup: ${result.saved} (${result.error ?: "ok"})")
-    } else {
-      meta.put("backedUp", false)
-      IncidentStore.writeMeta(dir, meta)
+    when {
+      Prefs.isDriveConnected(this) -> {
+        val result = DriveUploader.upload(this, dir)
+        backedUp = result.saved
+        meta.put("backedUp", result.saved)
+        if (result.error != null) meta.put("backupError", result.error)
+        IncidentStore.writeMeta(dir, meta)
+        Log.i(TAG, "Drive backup: ${result.saved} (${result.error ?: "ok"})")
+      }
+      Prefs.isBackupConfigured(this) -> {
+        val result = BackupWriter.write(this, dir)
+        backedUp = result.saved
+        meta.put("backedUp", result.saved)
+        if (result.error != null) meta.put("backupError", result.error)
+        IncidentStore.writeMeta(dir, meta) // record backup status locally
+        Log.i(TAG, "Backup: ${result.saved} (${result.error ?: "ok"})")
+      }
+      else -> {
+        meta.put("backedUp", false)
+        IncidentStore.writeMeta(dir, meta)
+      }
     }
 
     SecurityModule.emitIncident(dir.name)
@@ -158,8 +170,9 @@ class CaptureService : Service() {
     val base = if (gotPhoto) "Intruder photo + location saved"
     else "Incident logged (photo unavailable)"
     val backup = when {
+      backedUp && Prefs.isDriveConnected(this) -> " · backed up to Google Drive"
       backedUp -> " · backed up to your folder"
-      Prefs.isBackupConfigured(this) -> " · backup failed"
+      Prefs.isDriveConnected(this) || Prefs.isBackupConfigured(this) -> " · backup failed"
       else -> ""
     }
     val text = "$base$backup. Open the app to review."

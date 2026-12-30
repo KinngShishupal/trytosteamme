@@ -112,6 +112,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     // DocumentFile: write incident files into the folder the user picked (SAF)
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Google Sign-In for automatic Google Drive backup (Drive API / OAuth)
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
     // AndroidX core for NotificationCompat
     implementation("androidx.core:core-ktx:1.13.1")
 
