@@ -47,16 +47,31 @@ npm install
 npx react-native run-android          # with a device connected and USB debugging on
 ```
 
-For a release APK:
+## Release builds (keystore, APK, AAB)
 
-```bash
-cd android
-./gradlew assembleRelease              # gradlew.bat on Windows
-# output: android/app/build/outputs/apk/release/app-release.apk
+Helper scripts live in `scripts/` (and as npm scripts). Run them from the project root.
+
+```powershell
+# 1. One time — create your release signing key.
+#    Writes android/app/release.keystore + android/keystore.properties (both gitignored).
+npm run keystore
+#    Back up BOTH files safely — losing them means you can never update the app on Play.
+
+# 2a. Build a signed APK (sideload / direct install):
+npm run release:apk
+#     -> android/app/build/outputs/apk/release/app-release.apk
+
+# 2b. Build a signed AAB (upload to Google Play):
+npm run release:aab
+#     -> android/app/build/outputs/bundle/release/app-release.aab
 ```
 
-The generated project ships a debug keystore. Set up your own signing config in
-`android/app/build.gradle` before distributing a release build.
+`android/app/build.gradle` signs the release build with `keystore.properties` when
+that file exists, and falls back to the debug key otherwise (so a plain
+`assembleRelease` still works for local testing). `npm run keystore` also prints the
+release **SHA-1** — add it to your Google OAuth client so Drive login works in the
+release build. For a Play Store upload, also add the **Play App Signing** SHA-1
+(Play Console → App signing) to the OAuth client.
 
 ## First-run setup (in the app)
 

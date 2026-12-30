@@ -7,7 +7,10 @@
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
-    "test": "jest"
+    "test": "jest",
+    "keystore": "powershell -ExecutionPolicy Bypass -File scripts/make-keystore.ps1",
+    "release:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
+    "release:aab": "powershell -ExecutionPolicy Bypass -File scripts/build-aab.ps1"
   },
   "dependencies": {
     "react": "18.2.0",
