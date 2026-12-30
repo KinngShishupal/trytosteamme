@@ -409,11 +409,16 @@ function App(): React.JSX.Element {
                       {color: inc.backedUp ? COLORS.ok : COLORS.sub},
                     ]}>
                     {inc.backedUp
-                      ? 'Backed up'
-                      : backupFolder
+                      ? driveAccount
+                        ? 'Backed up to Drive'
+                        : 'Backed up'
+                      : driveAccount || backupFolder
                       ? 'Not backed up'
                       : 'Local only'}
                   </Text>
+                  {!inc.backedUp && inc.backupError ? (
+                    <Text style={styles.backupError}>{inc.backupError}</Text>
+                  ) : null}
                   <TouchableOpacity onPress={() => deleteIncident(inc.id)}>
                     <Text style={styles.deleteLink}>Delete</Text>
                   </TouchableOpacity>
@@ -462,6 +467,7 @@ const styles = StyleSheet.create({
   },
   cardNote: {color: COLORS.sub, fontSize: 12, lineHeight: 17, marginBottom: 8},
   driveBadge: {fontSize: 11, marginTop: 6, fontWeight: '600'},
+  backupError: {fontSize: 10, marginTop: 2, color: COLORS.bad},
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
