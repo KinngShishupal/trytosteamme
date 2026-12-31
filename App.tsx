@@ -166,12 +166,33 @@ function App(): React.JSX.Element {
 
   const grantPermissions = useCallback(async () => {
     await requestForegroundPermissions();
-    const bg = await requestBackgroundLocation();
-    if (bg !== 'granted') {
+    // Prominent disclosure REQUIRED by Google Play before requesting background
+    // location: it must explain that location is collected in the background
+    // (even when the app is closed) and why, before the system prompt appears.
+    const proceed = await new Promise<boolean>(resolve => {
       Alert.alert(
-        'Background location',
-        'For a location fix to work after failed unlocks, choose "Allow all the time" for location in the app settings.',
+        'Allow location in the background',
+        'Try to Steal Me collects this device\u2019s location in the background \u2014 ' +
+          'even when the app is closed or not in use \u2014 to record where an ' +
+          'incident happened after repeated failed unlock attempts. The location ' +
+          'is saved once per incident and shown to you with the intruder photos. ' +
+          'It is never tracked continuously.\n\nOn the next screen, please choose ' +
+          '\u201CAllow all the time\u201D.',
+        [
+          {text: 'Not now', style: 'cancel', onPress: () => resolve(false)},
+          {text: 'Continue', onPress: () => resolve(true)},
+        ],
+        {cancelable: false},
       );
+    });
+    if (proceed) {
+      const bg = await requestBackgroundLocation();
+      if (bg !== 'granted') {
+        Alert.alert(
+          'Background location',
+          'For a location fix to work after failed unlocks, choose "Allow all the time" for location in the app settings.',
+        );
+      }
     }
     refresh();
   }, [refresh]);
