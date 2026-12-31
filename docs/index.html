@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy Policy — Try to Steal Me</title>
+<meta name="description" content="Privacy policy for the Try to Steal Me Android app." />
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a2027;
+    --muted: #5b6673;
+    --accent: #2f81f7;
+    --line: #e5e9ef;
+    --card: #f6f8fb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand svg { width: 40px; height: 40px; flex: none; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .eff { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+  p { margin: 10px 0; }
+  ul { margin: 10px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  a { color: var(--accent); }
+  .lead {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin: 20px 0;
+  }
+  .muted { color: var(--muted); }
+  footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+  code { background: var(--card); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e1116; --fg:#e6edf3; --muted:#9aa7b4; --line:#232a33; --card:#171c24; --accent:#58a6ff; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" rx="20" fill="#0e1116"/>
+        <path d="M30 20 h40 a6 6 0 0 1 6 6 v24 h-52 v-24 a6 6 0 0 1 6 -6 z" fill="#eef4ff"/>
+        <path d="M24 48 h52 L50 90 z" fill="#eef4ff"/>
+        <circle cx="50" cy="42" r="16" fill="#2f81f7"/>
+        <circle cx="50" cy="41" r="8.5" fill="#0e1116"/>
+        <circle cx="45.5" cy="37.5" r="2.5" fill="#cfe4ff"/>
+      </svg>
+      <div>
+        <h1>Privacy Policy — Try to Steal Me</h1>
+        <div class="eff">Effective date: 30 December 2026</div>
+      </div>
+    </div>
+  </header>
+
+  <p>Try to Steal Me (&quot;the app&quot;) is an anti-theft app you install on your
+  own Android phone. It is designed to run entirely on your device. This policy
+  explains what it collects, why, and where it goes.</p>
+
+  <div class="lead">
+    <strong>In short:</strong> the app works on your device and does <strong>not</strong>
+    send your data to any server run by the developer. It has no analytics, no
+    advertising, and no third-party trackers. The only time data leaves your phone
+    is if <strong>you</strong> turn on Google Drive backup, in which case captures
+    are uploaded to <strong>your own</strong> Google Drive.
+  </div>
+
+  <h2>What the app collects</h2>
+  <p>When the phone reaches the number of failed unlock attempts you configured
+  (or when you run a test capture), the app records one &quot;incident&quot;:</p>
+  <ul>
+    <li>A photo from the <strong>front camera</strong> and a photo from the <strong>back camera</strong>.</li>
+    <li>A single approximate <strong>location</strong> (GPS) and a Google Maps link to it.</li>
+    <li>The <strong>date/time</strong> and the reason (e.g. &quot;failed unlocks&quot;).</li>
+  </ul>
+  <p>It shows a <strong>visible notification</strong> every time it does this. The
+  app does <strong>not</strong> record audio or video, does not read your messages,
+  contacts, files, call logs, or browsing history, and does not track your location
+  continuously — a location is only taken at the moment of an incident.</p>
+
+  <h2>Where the data is stored</h2>
+  <p>Incidents are saved in the app&rsquo;s <strong>private storage on your
+  device</strong>. They stay there until you delete them in the app or uninstall
+  the app. No one else can read them unless they have access to your unlocked phone.</p>
+
+  <h2>Optional: Google Drive backup</h2>
+  <p>If you choose to connect Google Drive in the app:</p>
+  <ul>
+    <li>You sign in with <strong>your own Google account</strong> and grant the <code>drive.file</code> permission.</li>
+    <li><code>drive.file</code> lets the app create and manage <strong>only the files it makes</strong> (a <code>tryToStealMe</code> folder and the incident files inside it). It cannot see or touch anything else in your Drive.</li>
+    <li>Each incident&rsquo;s photos and details are uploaded to that folder in <strong>your</strong> Drive.</li>
+    <li>This data lives in your Google account and is governed by
+      <a href="https://policies.google.com/privacy">Google&rsquo;s Privacy Policy</a>.
+      The developer has <strong>no access</strong> to it and cannot see your Drive.</li>
+    <li>You can <strong>disconnect</strong> Drive at any time in the app, and revoke the app&rsquo;s access at any time in your
+      <a href="https://myaccount.google.com/permissions">Google Account permissions</a>.</li>
+  </ul>
+
+  <h2>Permissions and why they are used</h2>
+  <ul>
+    <li><strong>Camera</strong> — take the intruder photos (front and back).</li>
+    <li><strong>Location (including background)</strong> — take a single location fix during an incident, which can happen while the screen is locked.</li>
+    <li><strong>Notifications</strong> — show the visible capture notification.</li>
+    <li><strong>Device admin</strong> — detect failed unlock attempts. The app uses only the &quot;watch login&quot; policy. It does <strong>not</strong> lock, wipe, or remotely control your phone.</li>
+    <li><strong>Run at startup</strong> — reset the failed-attempt counter after a reboot.</li>
+    <li><strong>Ignore battery optimizations</strong> (optional) — let the capture run reliably in the background.</li>
+  </ul>
+
+  <h2>Data sharing</h2>
+  <p>The app does <strong>not</strong> sell or share your data with anyone. The only
+  recipient of any data is <strong>Google Drive</strong>, and only if you turn backup
+  on, and only into your own account.</p>
+
+  <h2>Children</h2>
+  <p>The app is not directed to children.</p>
+
+  <h2>Security</h2>
+  <p>Your incidents are kept in app-private storage on your device. Protect your
+  phone with a strong screen lock. If you enable Drive backup, your Google
+  account&rsquo;s security protects the uploaded copies.</p>
+
+  <h2>Changes</h2>
+  <p>We may update this policy. The effective date above will change when we do.</p>
+
+  <h2>Contact</h2>
+  <p>Questions about this policy:
+    <a href="mailto:shishupalsingh197@gmail.com">shishupalsingh197@gmail.com</a></p>
+
+  <footer>
+    &copy; 2026 Try to Steal Me. This page is the app&rsquo;s privacy policy.
+  </footer>
+</div>
+</body>
+</html>
