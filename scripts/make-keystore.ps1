@@ -59,7 +59,10 @@ storePassword=$StorePassword
 keyAlias=$Alias
 keyPassword=$KeyPassword
 "@
-Set-Content -Path $propsPath -Value $props -Encoding utf8
+# Write WITHOUT a BOM. PowerShell 5.1's `-Encoding utf8` prepends a UTF-8 BOM,
+# which corrupts the first key when Java's Properties.load() reads the file
+# (storeFile -> \uFEFFstoreFile), making Gradle fall back to debug signing.
+[System.IO.File]::WriteAllText($propsPath, $props, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host ""
 Write-Host "Done." -ForegroundColor Green

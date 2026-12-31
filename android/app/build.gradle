@@ -7,7 +7,11 @@ apply plugin: "com.facebook.react"
 def keystorePropsFile = rootProject.file("keystore.properties")
 def keystoreProps = new Properties()
 if (keystorePropsFile.exists()) {
-    keystoreProps.load(new FileInputStream(keystorePropsFile))
+    // Read as UTF-8 and strip a leading BOM if present. A BOM would otherwise
+    // corrupt the first key (storeFile -> \uFEFFstoreFile) and silently make the
+    // release build fall back to the debug signing key.
+    def propsText = keystorePropsFile.getText("UTF-8").replaceFirst("^\\uFEFF", "")
+    keystoreProps.load(new StringReader(propsText))
 }
 
 /**
