@@ -22,11 +22,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Takes a single still from the FRONT camera using Camera2 + ImageReader with no preview
- * surface. There is no UI surface involved, but the capture is announced by the visible
- * foreground-service notification that CaptureService posts before calling this.
+ * Takes a single still from the FRONT or BACK camera using Camera2 + ImageReader with no
+ * preview surface. There is no UI surface involved, but the capture is announced by the
+ * visible foreground-service notification that CaptureService posts before calling this.
  *
- * Blocking: call from a background thread (CaptureService uses a worker thread).
+ * Blocking: call from a background thread (CaptureService uses a worker thread). Only one
+ * camera is opened at a time, so capture front and back in sequence, not in parallel.
  */
 object CameraCapture {
   private const val TAG = "tts.Camera"
@@ -37,15 +38,20 @@ object CameraCapture {
       PackageManager.PERMISSION_GRANTED
 
   @SuppressLint("MissingPermission")
-  fun capture(ctx: Context, output: File, timeoutMs: Long = 12_000L): Boolean {
+  fun capture(
+    ctx: Context,
+    output: File,
+    facing: Int = CameraCharacteristics.LENS_FACING_FRONT,
+    timeoutMs: Long = 12_000L,
+  ): Boolean {
     if (!hasPermission(ctx)) {
       Log.w(TAG, "No camera permission")
       return false
     }
 
     val manager = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    val cameraId = frontCameraId(manager) ?: run {
-      Log.w(TAG, "No front camera found")
+    val cameraId = cameraIdForFacing(manager, facing) ?: run {
+      Log.w(TAG, "No camera found for facing=$facing")
       return false
     }
 
@@ -135,11 +141,11 @@ object CameraCapture {
     return success
   }
 
-  private fun frontCameraId(manager: CameraManager): String? {
+  private fun cameraIdForFacing(manager: CameraManager, facing: Int): String? {
     for (id in manager.cameraIdList) {
-      val facing = manager.getCameraCharacteristics(id)
+      val f = manager.getCameraCharacteristics(id)
         .get(CameraCharacteristics.LENS_FACING)
-      if (facing == CameraCharacteristics.LENS_FACING_FRONT) return id
+      if (f == facing) return id
     }
     return null
   }

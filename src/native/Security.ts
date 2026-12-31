@@ -27,6 +27,8 @@ export type Incident = {
   reason: string;
   photo: boolean;
   photoPath: string | null;
+  backPhoto?: boolean;
+  backPhotoPath?: string | null;
   location: IncidentLocation | null;
   backedUp?: boolean;
   backupError?: string;

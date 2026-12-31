@@ -36,9 +36,13 @@ object DriveUploader {
       val subId = createFolder(token, dir.name, rootId)
 
       val photo = File(dir, "photo.jpg")
+      val back = File(dir, "back.jpg")
       val meta = File(dir, "meta.json")
       if (photo.exists()) {
         uploadFile(token, subId, "photo.jpg", photo.readBytes(), "image/jpeg")
+      }
+      if (back.exists()) {
+        uploadFile(token, subId, "back.jpg", back.readBytes(), "image/jpeg")
       }
       if (meta.exists()) {
         uploadFile(token, subId, "meta.json", meta.readBytes(), "application/json")

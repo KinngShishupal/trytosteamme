@@ -65,6 +65,10 @@ object BackupWriter {
       if (photo.exists()) {
         ok = copy(ctx, sub, "photo.jpg", "image/jpeg", photo.readBytes()) && ok
       }
+      val back = IncidentStore.backPhotoFile(dir)
+      if (back.exists()) {
+        ok = copy(ctx, sub, "back.jpg", "image/jpeg", back.readBytes()) && ok
+      }
       val metaFile = File(dir, IncidentStore.META)
       if (metaFile.exists()) {
         ok = copy(ctx, sub, "meta.json", "application/json", metaFile.readBytes()) && ok

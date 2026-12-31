@@ -19,7 +19,7 @@ it collects, why, and where it goes.
 When the phone reaches the number of failed unlock attempts you configured (or
 when you run a test capture), the app records one "incident":
 
-- A photo from the **front camera**.
+- A photo from the **front camera** and a photo from the **back camera**.
 - A single approximate **location** (GPS) and a Google Maps link to it.
 - The **date/time** and the reason (e.g. "failed unlocks").
 

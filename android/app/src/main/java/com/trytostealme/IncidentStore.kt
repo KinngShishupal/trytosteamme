@@ -16,6 +16,7 @@ import java.util.Locale
 object IncidentStore {
   private const val DIR = "incidents"
   const val PHOTO = "photo.jpg"
+  const val BACK_PHOTO = "back.jpg"
   const val META = "meta.json"
 
   fun root(ctx: Context): File =
@@ -32,6 +33,8 @@ object IncidentStore {
 
   fun photoFile(dir: File): File = File(dir, PHOTO)
 
+  fun backPhotoFile(dir: File): File = File(dir, BACK_PHOTO)
+
   /** Newest first. Each entry is the parsed meta.json plus resolved file paths. */
   fun list(ctx: Context): JSONArray {
     val out = JSONArray()
@@ -44,6 +47,8 @@ object IncidentStore {
       meta.put("id", d.name)
       val photo = File(d, PHOTO)
       meta.put("photoPath", if (photo.exists()) photo.absolutePath else JSONObject.NULL)
+      val back = File(d, BACK_PHOTO)
+      meta.put("backPhotoPath", if (back.exists()) back.absolutePath else JSONObject.NULL)
       out.put(meta)
     }
     return out

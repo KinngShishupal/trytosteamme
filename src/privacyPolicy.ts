@@ -12,7 +12,7 @@ SUMMARY
 
 WHAT THE APP COLLECTS
 When the phone reaches the number of failed unlock attempts you configured (or when you run a test capture), the app records one "incident":
-• A photo from the front camera.
+• A photo from the front camera and a photo from the back camera.
 • A single approximate location (GPS) and a Google Maps link to it.
 • The date/time and the reason (e.g. "failed unlocks").
 It shows a visible notification every time it does this. The app does NOT record audio or video, does not read your messages, contacts, files, call logs, or browsing history, and does not track your location continuously — a location is only taken at the moment of an incident.

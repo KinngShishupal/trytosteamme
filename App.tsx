@@ -191,7 +191,7 @@ function App(): React.JSX.Element {
   const runTest = useCallback(() => {
     Alert.alert(
       'Run a test capture?',
-      'This immediately takes a front-camera photo and location, with a visible notification, and saves it locally. Nothing is uploaded.',
+      'This immediately takes a front + back camera photo and a location, with a visible notification, and saves it locally.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
@@ -259,7 +259,7 @@ function App(): React.JSX.Element {
           </Text>
           <Text style={styles.bannerText}>
             {protectedOn
-              ? `After ${threshold} failed unlocks, this phone takes a front-camera photo + location and alerts you.${
+              ? `After ${threshold} failed unlocks, this phone takes front + back photos + location and alerts you.${
                   battOk
                     ? ''
                     : ' Tip: do Step 3 so it keeps running in the background.'
@@ -289,7 +289,7 @@ function App(): React.JSX.Element {
           <Step
             n={2}
             title="Allow camera & location"
-            desc="So it can take the intruder photo and a location fix. Choose “Allow all the time” for location. Required."
+            desc="So it can take the intruder photos (front + back) and a location fix. Choose “Allow all the time” for location. Required."
             done={permsOk}
             actionLabel={permsOk ? undefined : 'Allow'}
             onAction={permsOk ? undefined : grantPermissions}
@@ -465,17 +465,30 @@ function App(): React.JSX.Element {
           ) : (
             incidents.map(inc => (
               <View key={inc.id} style={styles.incident}>
-                {inc.photoPath ? (
-                  <Image
-                    source={{uri: 'file://' + inc.photoPath}}
-                    style={styles.thumb}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={[styles.thumb, styles.thumbEmpty]}>
-                    <Text style={styles.thumbEmptyText}>No photo</Text>
+                <View style={styles.thumbCol}>
+                  {inc.photoPath ? (
+                    <Image
+                      source={{uri: 'file://' + inc.photoPath}}
+                      style={styles.thumb}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={[styles.thumb, styles.thumbEmpty]}>
+                      <Text style={styles.thumbEmptyText}>No photo</Text>
+                    </View>
+                  )}
+                  <Text style={styles.thumbCap}>Front</Text>
+                </View>
+                {inc.backPhotoPath ? (
+                  <View style={styles.thumbCol}>
+                    <Image
+                      source={{uri: 'file://' + inc.backPhotoPath}}
+                      style={styles.thumb}
+                      resizeMode="cover"
+                    />
+                    <Text style={styles.thumbCap}>Back</Text>
                   </View>
-                )}
+                ) : null}
                 <View style={styles.incidentBody}>
                   <Text style={styles.incidentTime}>{inc.timeIso}</Text>
                   <Text style={styles.incidentReason}>{inc.reason}</Text>
@@ -692,10 +705,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.line,
   },
-  thumb: {width: 72, height: 96, borderRadius: 8, backgroundColor: COLORS.line},
+  thumb: {width: 60, height: 80, borderRadius: 8, backgroundColor: COLORS.line},
   thumbEmpty: {alignItems: 'center', justifyContent: 'center'},
-  thumbEmptyText: {color: COLORS.sub, fontSize: 11},
-  incidentBody: {flex: 1, marginLeft: 12},
+  thumbEmptyText: {color: COLORS.sub, fontSize: 10, textAlign: 'center'},
+  thumbCol: {alignItems: 'center', marginRight: 8},
+  thumbCap: {color: COLORS.sub, fontSize: 10, marginTop: 3},
+  incidentBody: {flex: 1, marginLeft: 4},
   incidentTime: {color: COLORS.text, fontSize: 13, fontWeight: '700'},
   incidentReason: {color: COLORS.sub, fontSize: 12, marginTop: 2},
   mapLink: {

@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -74,14 +75,22 @@ class CaptureService : Service() {
     meta.put("timeIso", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(now)))
     meta.put("reason", reason)
 
-    // 1) Photo
+    // 1) Photos — front first, then back (one camera opens at a time).
     val photo = IncidentStore.photoFile(dir)
     val gotPhoto = try {
-      CameraCapture.capture(this, photo)
+      CameraCapture.capture(this, photo, CameraCharacteristics.LENS_FACING_FRONT)
     } catch (t: Throwable) {
-      Log.w(TAG, "Camera failed: ${t.message}"); false
+      Log.w(TAG, "Front camera failed: ${t.message}"); false
     }
     meta.put("photo", gotPhoto)
+
+    val back = IncidentStore.backPhotoFile(dir)
+    val gotBack = try {
+      CameraCapture.capture(this, back, CameraCharacteristics.LENS_FACING_BACK)
+    } catch (t: Throwable) {
+      Log.w(TAG, "Back camera failed: ${t.message}"); false
+    }
+    meta.put("backPhoto", gotBack)
 
     // 2) Location
     try {
@@ -102,7 +111,7 @@ class CaptureService : Service() {
     }
 
     IncidentStore.writeMeta(dir, meta)
-    Log.i(TAG, "Incident saved: ${dir.name} (photo=$gotPhoto)")
+    Log.i(TAG, "Incident saved: ${dir.name} (front=$gotPhoto back=$gotBack)")
 
     // 3) Optional backup. Prefer automatic Google Drive (Drive API) if connected,
     //    otherwise fall back to a folder the user picked manually.
@@ -131,7 +140,7 @@ class CaptureService : Service() {
     }
 
     SecurityModule.emitIncident(dir.name)
-    postDone(gotPhoto, backedUp)
+    postDone(gotPhoto || gotBack, backedUp)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
       stopForeground(STOP_FOREGROUND_REMOVE)
@@ -167,8 +176,8 @@ class CaptureService : Service() {
 
   private fun postDone(gotPhoto: Boolean, backedUp: Boolean) {
     val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    val base = if (gotPhoto) "Intruder photo + location saved"
-    else "Incident logged (photo unavailable)"
+    val base = if (gotPhoto) "Intruder photos + location saved"
+    else "Incident logged (photos unavailable)"
     val backup = when {
       backedUp && Prefs.isDriveConnected(this) -> " · backed up to Google Drive"
       backedUp -> " · backed up to your folder"
