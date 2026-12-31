@@ -243,7 +243,7 @@ function App(): React.JSX.Element {
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={styles.title}>tryToStealMe</Text>
+          <Text style={styles.title}>Try to Steal Me</Text>
         </View>
         <Text style={styles.subtitle}>
           Visible, on-device intruder catcher. Captures stay on this phone

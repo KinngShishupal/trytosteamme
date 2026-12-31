@@ -1,8 +1,8 @@
-# Privacy Policy — tryToStealMe
+# Privacy Policy — Try to Steal Me
 
 **Effective date:** 30 December 2026
 
-tryToStealMe ("the app") is an anti-theft app you install on your own Android
+Try to Steal Me ("the app") is an anti-theft app you install on your own Android
 phone. It is designed to run entirely on your device. This policy explains what
 it collects, why, and where it goes.
 

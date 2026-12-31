@@ -3,7 +3,7 @@
 
 export const PRIVACY_EFFECTIVE = '30 December 2026';
 
-export const PRIVACY_POLICY = `tryToStealMe is an anti-theft app you install on your own Android phone. It is designed to run entirely on your device. This policy explains what it collects, why, and where it goes.
+export const PRIVACY_POLICY = `Try to Steal Me is an anti-theft app you install on your own Android phone. It is designed to run entirely on your device. This policy explains what it collects, why, and where it goes.
 
 SUMMARY
 • The app works on your device. It does NOT send your data to any server run by the developer.

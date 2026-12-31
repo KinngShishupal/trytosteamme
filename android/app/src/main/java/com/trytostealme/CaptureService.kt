@@ -166,7 +166,7 @@ class CaptureService : Service() {
 
   private fun buildOngoing(): Notification =
     NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle("tryToStealMe — capturing")
+      .setContentTitle("Try to Steal Me — capturing")
       .setContentText("Taking an intruder photo and location after failed unlocks")
       .setSmallIcon(android.R.drawable.ic_menu_camera)
       .setOngoing(true)
@@ -186,7 +186,7 @@ class CaptureService : Service() {
     }
     val text = "$base$backup. Open the app to review."
     val n = NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle("tryToStealMe — incident recorded")
+      .setContentTitle("Try to Steal Me — incident recorded")
       .setContentText(text)
       .setSmallIcon(android.R.drawable.ic_menu_report_image)
       .setAutoCancel(true)

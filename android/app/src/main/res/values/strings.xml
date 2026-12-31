@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">tryToStealMe</string>
-    <string name="admin_label">tryToStealMe security</string>
-    <string name="admin_description">Lets tryToStealMe detect failed unlock attempts so it can take an intruder photo and location. Capture is always shown with a visible notification and stored only on this device.</string>
+    <string name="app_name">Try to Steal Me</string>
+    <string name="admin_label">Try to Steal Me security</string>
+    <string name="admin_description">Lets Try to Steal Me detect failed unlock attempts so it can take an intruder photo and location. Capture is always shown with a visible notification and stored only on this device.</string>
 </resources>

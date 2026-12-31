@@ -1,6 +1,6 @@
 // "How to use" guide shown inside the app (footer -> How to use).
 
-export const HOW_TO_USE = `tryToStealMe watches for failed unlock attempts on your phone. After the number of wrong tries you choose, it quietly takes a front and back photo, grabs the location, shows a notification, and saves everything so you can see who tried to get in.
+export const HOW_TO_USE = `Try to Steal Me watches for failed unlock attempts on your phone. After the number of wrong tries you choose, it quietly takes a front and back photo, grabs the location, shows a notification, and saves everything so you can see who tried to get in.
 
 1. GET STARTED (one time)
 Do the three steps on the home screen, top to bottom:
