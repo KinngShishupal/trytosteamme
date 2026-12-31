@@ -23,6 +23,7 @@ import {
   View,
 } from 'react-native';
 import {PRIVACY_EFFECTIVE, PRIVACY_POLICY} from './src/privacyPolicy';
+import {HOW_TO_USE} from './src/howToUse';
 import {
   Incident,
   Security,
@@ -90,6 +91,7 @@ function App(): React.JSX.Element {
   const [driveAccount, setDriveAccount] = useState<string | null>(null);
   const [permsOk, setPermsOk] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -529,12 +531,33 @@ function App(): React.JSX.Element {
           This app shows a notification every time it captures and keeps
           everything on this device. It is meant for protecting a phone you own.
         </Text>
-        <TouchableOpacity
-          style={styles.privacyLink}
-          onPress={() => setShowPrivacy(true)}>
-          <Text style={styles.privacyLinkText}>Privacy policy</Text>
-        </TouchableOpacity>
+        <View style={styles.footerLinks}>
+          <TouchableOpacity onPress={() => setShowGuide(true)}>
+            <Text style={styles.privacyLinkText}>How to use</Text>
+          </TouchableOpacity>
+          <Text style={styles.footerDot}>·</Text>
+          <TouchableOpacity onPress={() => setShowPrivacy(true)}>
+            <Text style={styles.privacyLinkText}>Privacy policy</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
+
+      <Modal
+        visible={showGuide}
+        animationType="slide"
+        onRequestClose={() => setShowGuide(false)}>
+        <SafeAreaView style={styles.safe}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>How to use</Text>
+            <TouchableOpacity onPress={() => setShowGuide(false)}>
+              <Text style={styles.modalClose}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={styles.modalScroll}>
+            <Text style={styles.modalBody}>{HOW_TO_USE}</Text>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
 
       <Modal
         visible={showPrivacy}
@@ -727,7 +750,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   footer: {color: COLORS.sub, fontSize: 12, lineHeight: 18, marginTop: 4},
-  privacyLink: {marginTop: 14, alignItems: 'center'},
+  footerLinks: {
+    marginTop: 14,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  footerDot: {color: COLORS.sub, fontSize: 13, marginHorizontal: 10},
   privacyLinkText: {
     color: COLORS.accent,
     fontSize: 13,
